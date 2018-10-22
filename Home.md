@@ -98,10 +98,10 @@
 4. 文件系统重启时检测 2 中剩余的待删除文件，由于此时持有未关闭文件进程的 handle 必然失效，此时文件系统可以放心清理这些文件。
 
 # 关于测试
-&nbsp;&nbsp;&nbsp;&nbsp;大部分的测试工具面向文件系统的性能和稳定性，面向文件系统的正确性测试少之又少，能够独立针对每个 fuse api 实现的正确性的可配置测试工具则几乎没有。一个退而求其次的方法是使用 [LTP (Linux Test Project)](https://github.com/linux-test-project/ltp) 中 fs 下的测试脚本进行修改，删除其中依赖其它api的部分测试 case(如以来管道文件和 tcp 文件的)。
+&nbsp;&nbsp;&nbsp;&nbsp;大部分的测试工具面向文件系统的性能和稳定性，面向文件系统的正确性测试少之又少，能够独立针对每个 fuse api 实现的正确性的可配置测试工具则几乎没有。一个退而求其次的方法是使用 [LTP (Linux Test Project)](https://github.com/linux-test-project/ltp) 中 fs 下的测试脚本进行修改，删除其中依赖其它api的部分测试 case(如依赖管道文件和 tcp 文件的)。
 # Tips
 * 在默认的配置下，若删除或重命名某个未关闭的文件，fuse 将会把这个文件重命名成一个隐藏文件(.fuse_hiddenXXX)，此时如果创建一个与被删除文件的同名文件将导致死锁(<-发之前再验证一遍)，解决方案是：在 init 函数中设置 `fuse_config.hard_remove`
-* fuse 会使用 fork 来完整到守护进程的切换，为了避免 fork 造成 RocksDB 无法使用，可以使用 `fuse_opt_add_arg(&args， "-f")` 让 fuse 在前台运行，并且在RocksDB 加载之前完成到守护进程的切换
+* fuse 会使用 fork 来完成到守护进程的切换，为了避免 fork 造成 RocksDB 无法使用，可以使用 `fuse_opt_add_arg(&args， "-f")` 让 fuse 在前台运行，并且在RocksDB 加载之前完成到守护进程的切换
 * 如果使用上层 api 实现文件系统，为了保证底层 api 中的 `setattr` 正确工作，必须实现四个函数:
 `chmod`，`chown`，`truncate`，`utime`，否则fuse会返回ENOSYS错误。[链接](https://sourceforge.net/p/fuse/mailman/message/29317123/)
 * fuse 默认不授予其他用户文件系统的使用权限(包括 root 用户)，在/etc/fuse.conf(3.2.6中为/usr/local/etc/fuse.conf) 中取消 `allow_other` 的注释可以允许其他用户访问我们的文件系统

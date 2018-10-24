@@ -21,19 +21,26 @@
     <th colspan="2">Data</th>
   </tr>
   <tr>
-    <td align= "right"> dir</td><td> 2  </td>
+    <td colspan = "2">filename -> inode</td>
+    <td colspan = "2">inode -> attr</td>
+    <td colspan = "2">inode -> data</td>
+  </tr>
+  <tr>
+    <td> /dir</td><td> 2          </td>
     <td> 2  </td><td> "dir attr" </td>
-    <td> 3  </td><td> "file3 data"</td>
+    <td> </td><td> </td>
+    
   </tr>
   <tr>
     <td> /dir/file1 </td><td> 3  </td>
     <td>        3 </td><td> "file3 attr" </td>
-    <td>        4 </td><td> "file4 data" </td>
+    <td> 3  </td><td> "file3 data"</td>
+
 </tr>
   <tr>
-    <td> /dir/file2 </td><td> 4  </td>
-    <td>        4 </td><td> "file attr" </td>
-    <td> </td><td> </td>
+    <td> /dir/file22 </td><td> 4  </td>
+    <td>4 </td><td> "file attr" </td>
+    <td>        4 </td><td> "file4 data" </td>
 </tr>
 </table>
 
@@ -47,19 +54,26 @@
     <th colspan="2">Data</th>
   </tr>
   <tr>
+    <td colspan = "2">index -> inode</td>
+    <td colspan = "2">inode -> attr</td>
+    <td colspan = "2">inode -> data</td>
+  </tr>
+  <tr>
     <td> 1:dir</td><td> 2          </td>
     <td> 2  </td><td> "dir attr" </td>
-    <td> 3  </td><td> "file3 data"</td>
+    <td> </td><td> </td>
+    
   </tr>
   <tr>
     <td> 2:file1 </td><td> 3  </td>
     <td>        3 </td><td> "file3 attr" </td>
-    <td>        4 </td><td> "file4 data" </td>
+    <td> 3  </td><td> "file3 data"</td>
+
 </tr>
   <tr>
     <td> 2:file2 </td><td> 4  </td>
-    <td>        4 </td><td> "file attr" </td>
-    <td> </td><td> </td>
+    <td>4 </td><td> "file attr" </td>
+    <td>        4 </td><td> "file4 data" </td>
 </tr>
 </table>
 
@@ -71,7 +85,7 @@
 &nbsp;&nbsp;&nbsp;&nbsp;事实上，这种依赖 inode 的树形文件系统，它更适合使用 low-level api。未来，本工程可能会使用 fuse 的 low-api 重写。
 
 ## 数据的组织
-&nbsp;&nbsp;&nbsp;&nbsp;由于 RocksDB 的 Value 是只读的，此时，将每个文件的所有数据写入单个 key 也是不合理的——这将产生两个问题:
+&nbsp;&nbsp;&nbsp;&nbsp;由于 RocksDB 的 Value 是只读的，此时，将每个文件的所有数据写入单个 value 也是不合理的——这将产生两个问题:
 1. 修改一部分数据必须重写整个文件
 2. 读取文件时将增加磁盘 io 负担。
 
@@ -95,14 +109,14 @@
 1. `unlink` 删除文件的索引并减少文件的引用计数， 如果这个文件没有被打开并且引用计数为零，那么就真正删除这个文件
 2. 如果文件使用者的计数不为零， 持久化记录这个待执行的删除行为
 3. 如果最后一个文件的使用者检测 inode 的引用计数， 如果为零则删除文件并清理上一条中的删除动作
-4. 文件系统重启时检测 2 中剩余的待删除文件，由于此时持有未关闭文件进程的 handle 必然失效，此时文件系统可以放心清理这些文件。
+4. 文件系统重启时检测步骤 2 中记录但未能完成删除动作的文件，由于此时持有未关闭文件进程的 handle 必然失效，此时文件系统可以放心清理这些文件。
 
 # 关于测试
-&nbsp;&nbsp;&nbsp;&nbsp;大部分的测试工具面向文件系统的性能和稳定性，面向文件系统的正确性测试少之又少，能够独立针对每个 fuse api 实现的正确性的可配置测试工具则几乎没有。一个退而求其次的方法是使用 [LTP (Linux Test Project)](https://github.com/linux-test-project/ltp) 中 fs 下的测试脚本进行修改，删除其中依赖其它api的部分测试 case(如以来管道文件和 tcp 文件的)。
+&nbsp;&nbsp;&nbsp;&nbsp;面向文件系统的测试工具中，大部分的测试工具面向文件系统的性能和稳定性，面向文件系统的正确性测试少之又少，能够独立针对每个 fuse api 实现的正确性的可配置测试工具则几乎没有。一个退而求其次的方法是使用 [LTP (Linux Test Project)](https://github.com/linux-test-project/ltp) 中 fs 下的测试脚本进行修改，删除其中依赖其它api的部分测试 case(如依赖管道文件和 tcp 文件的测试项目)。
 # Tips
-* 在默认的配置下，若删除或重命名某个未关闭的文件，fuse 将会把这个文件重命名成一个隐藏文件(.fuse_hiddenXXX)，此时如果创建一个与被删除文件的同名文件将导致死锁(<-发之前再验证一遍)，解决方案是：在 init 函数中设置 `fuse_config.hard_remove`
+* 在默认的配置下，若删除或重命名某个未关闭的文件，fuse 将会把这个文件重命名成一个隐藏文件(*.fuse_hiddenXXX)，此时如果创建一个与被删除文件的同名文件将导致死锁，解决方案是：在 init 函数中设置 `fuse_config.hard_remove` 项
 * fuse 会使用 fork 来完整到守护进程的切换，为了避免 fork 造成 RocksDB 无法使用，可以使用 `fuse_opt_add_arg(&args， "-f")` 让 fuse 在前台运行，并且在RocksDB 加载之前完成到守护进程的切换
 * 如果使用上层 api 实现文件系统，为了保证底层 api 中的 `setattr` 正确工作，必须实现四个函数:
-`chmod`，`chown`，`truncate`，`utime`，否则fuse会返回ENOSYS错误。[链接](https://sourceforge.net/p/fuse/mailman/message/29317123/)
+`chmod`，`chown`，`truncate`，`utime`，[否则fuse会返回ENOSYS错误](https://sourceforge.net/p/fuse/mailman/message/29317123/)。
 * fuse 默认不授予其他用户文件系统的使用权限(包括 root 用户)，在/etc/fuse.conf(3.2.6中为/usr/local/etc/fuse.conf) 中取消 `allow_other` 的注释可以允许其他用户访问我们的文件系统
 

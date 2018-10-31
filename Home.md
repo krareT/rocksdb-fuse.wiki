@@ -39,7 +39,7 @@
 </tr>
   <tr>
     <td> /dir/file22 </td><td> 4  </td>
-    <td>4 </td><td> "file attr" </td>
+    <td>4 </td><td> "file4 attr" </td>
     <td>        4 </td><td> "file4 data" </td>
 </tr>
 </table>
@@ -72,7 +72,7 @@
 </tr>
   <tr>
     <td> 2:file2 </td><td> 4  </td>
-    <td>4 </td><td> "file attr" </td>
+    <td>4 </td><td> "file4 attr" </td>
     <td>        4 </td><td> "file4 data" </td>
 </tr>
 </table>
